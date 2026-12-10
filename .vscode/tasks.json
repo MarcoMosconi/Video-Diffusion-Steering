@@ -1,0 +1,17 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "vdsteer: auto-pull notebook outputs",
+      "detail": "Unpacks results from notebooks/*.ipynb into outputs/ every time a notebook is saved",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/python",
+      "args": ["${workspaceFolder}/scripts/pull_outputs.py", "--watch"],
+      "options": { "env": { "PYTHONPATH": "" } },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "dedicated" },
+      "runOptions": { "runOn": "folderOpen" }
+    }
+  ]
+}

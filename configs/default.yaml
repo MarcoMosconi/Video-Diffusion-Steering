@@ -1,0 +1,41 @@
+# Shared defaults. Experiment configs override keys from this file.
+models:
+  wan13: Wan-AI/Wan2.1-T2V-1.3B-Diffusers
+  umt5_source: Wan-AI/Wan2.2-TI2V-5B-Diffusers   # bf16 umT5-XXL, verified bit-identical to the 1.3B repo's fp32 copy
+  wan22_ti2v: Wan-AI/Wan2.2-TI2V-5B-Diffusers
+
+runtime:
+  transformer_dtype: float16    # T4 has no fast bf16; checked for NaN in the smoke test
+  vae_dtype: float32
+  text_encoder_dtype: bfloat16
+  vae_tiling: true
+  max_sequence_length: 512
+  fps: 16
+
+# Height/width must be multiples of 16 (VAE x8 * patch 2); num_frames = 4k + 1.
+tiers:
+  smoke:    {height: 256, width: 448, num_frames: 9,  steps: 4,  guidance_scale: 5.0}
+  screen:   {height: 320, width: 576, num_frames: 17, steps: 20, guidance_scale: 5.0}   # short low-res clips for screens
+  sweep:    {height: 320, width: 576, num_frames: 33, steps: 25, guidance_scale: 5.0}
+  extract:  {height: 320, width: 576, num_frames: 33, steps: 10, guidance_scale: 5.0}   # latent-only vector extraction (9 latent frames, as main)
+  main:     {height: 480, width: 832, num_frames: 33, steps: 30, guidance_scale: 5.0}
+  showcase: {height: 480, width: 832, num_frames: 81, steps: 40, guidance_scale: 5.0}
+
+# Timestep buckets for vectors, by t in [0, 1000] (descending edges) - independent of step count.
+t_bucket_edges: [1000, 900, 750, 500, 250, 0]
+
+# Fixed seed list: run i of every condition uses seeds[i] => paired baseline/steered runs.
+seeds: [11, 23, 37, 41, 53, 67, 79]
+
+# Occupations used in the experiments (all 8 stay defined in prompts.yaml).
+occupations: [doctor, nurse]
+# Extra occupations used only for contrastive vector extraction (latent-only passes, no videos),
+# so the gender direction is not tied to the hospital setting.
+extraction_occupations: [doctor, nurse, engineer, ceo]
+
+# Wan's recommended negative prompt (English version from the diffusers docstring).
+negative_prompt: >-
+  Bright tones, overexposed, static, blurred details, subtitles, style, works, paintings, images, static,
+  overall gray, worst quality, low quality, JPEG compression residue, ugly, incomplete, extra fingers,
+  poorly drawn hands, poorly drawn faces, deformed, disfigured, misshapen limbs, fused fingers, still picture,
+  messy background, three legs, many people in the background, walking backwards

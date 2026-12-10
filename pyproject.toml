@@ -1,0 +1,37 @@
+[project]
+name = "vdsteer"
+version = "0.1.0"
+description = "Demographic bias and activation steering in open video diffusion models"
+requires-python = ">=3.11,<3.14"
+# torch is intentionally not listed: use the platform's CUDA build (Colab preinstalled;
+# on Pelle: uv pip install torch --index-url https://download.pytorch.org/whl/cu12x).
+# Exact per-machine freezes go to requirements-{colab,pelle}.txt after Milestone 1.
+dependencies = [
+    "diffusers==0.43.0",
+    "transformers==5.26.0",
+    "accelerate>=1.0",
+    "safetensors>=0.8.0",
+    "sentencepiece",
+    "ftfy",
+    "imageio[ffmpeg]",
+    "opencv-python-headless",
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "pyyaml",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/vdsteer"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

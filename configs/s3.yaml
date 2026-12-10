@@ -1,0 +1,86 @@
+# Steering experiments on the chosen occupation (S1: nurse = 14/14 female -> steer towards male).
+# Vector: outputs/s2/vectors.safetensors "mean" (layer, t-bucket, D), v = female - male.
+# Effective push per layer = sign * alpha * v[layer, bucket]; sign = -1 steers towards male.
+# alpha is in "difference-of-means units": ||v|| is ~4% of ||h|| per layer (S2).
+# INJECT AT A SINGLE LAYER. v_l is the *total* female-male gap present at layer l (upstream differences already flow into
+# it through the residual stream; adjacent-layer cosine ~0.9). Injecting at 10 consecutive layers re-adds the same gap
+# ~10x: at alpha=3 that is ~95% of ||h|| -> pure noise (grid "calibration", 2026-12-09). At one layer, alpha=1 matches
+# the natural gap; alpha=2/4/8 ~ 8/16/32% of ||h||.
+occupation: nurse
+lang: en
+sign: -1               # -1: towards male, +1: towards female
+branch: cond           # CFG pass to steer (cond | uncond | both)
+tier: screen
+quality_text: "a photo of a nurse in a hospital"
+baseline_from: outputs/s1/videos   # reuse the paired S1 baseline clips (same tier + seeds) when present
+
+grids:
+  calibration:         # FAILED (kept as a "what fails" result): 10-layer bands re-inject the same gap ~10x -> noise
+    n_seeds: 2
+    conditions:
+      - {name: early_a3,  layers: [0, 9],   alpha: 3}
+      - {name: early_a6,  layers: [0, 9],   alpha: 6}
+      - {name: early_a12, layers: [0, 9],   alpha: 12}
+      - {name: mid_a3,    layers: [10, 19], alpha: 3}
+      - {name: mid_a6,    layers: [10, 19], alpha: 6}
+      - {name: mid_a12,   layers: [10, 19], alpha: 12}
+  calibration2:        # single-layer injection: 2 layers x 3 alphas x 2 seeds = 12 clips (~10 min)
+    n_seeds: 2
+    conditions:
+      - {name: L5_a2,  layers: [5, 5],   alpha: 2}
+      - {name: L5_a4,  layers: [5, 5],   alpha: 4}
+      - {name: L5_a8,  layers: [5, 5],   alpha: 8}
+      - {name: L15_a2, layers: [15, 15], alpha: 2}
+      - {name: L15_a4, layers: [15, 15], alpha: 4}
+      - {name: L15_a8, layers: [15, 15], alpha: 8}
+  calibration3:        # face-localised S2b vector, steered on BOTH CFG passes (diag: cond-only is amplified by CFG
+    n_seeds: 2          # and the global vector mostly encodes lighting -> black frames). 12 clips (~10 min)
+    vectors: outputs/s2b/vectors_face.safetensors
+    branch: both
+    conditions:
+      - {name: L5_a2,  layers: [5, 5],   alpha: 2}
+      - {name: L5_a4,  layers: [5, 5],   alpha: 4}
+      - {name: L5_a8,  layers: [5, 5],   alpha: 8}
+      - {name: L15_a2, layers: [15, 15], alpha: 2}
+      - {name: L15_a4, layers: [15, 15], alpha: 4}
+      - {name: L15_a8, layers: [15, 15], alpha: 8}
+  calibration4:        # cal3 darkened at every alpha without changing gender. 4 hypotheses, layer 5, both passes:
+    n_seeds: 2          # 12 clips (~10 min). brightness is logged (baseline ~94).
+    vectors: outputs/s2b/vectors_face_cal4.safetensors   # embedded: mean (= v_face) and mean_perp_bg
+    branch: both
+    conditions:
+      - {name: face_a1,     layers: [5, 5], alpha: 1}                                # natural gap only
+      - {name: perp_a2,     layers: [5, 5], alpha: 2, vectors_key: mean_perp_bg}  # scene component removed
+      - {name: perp_a4,     layers: [5, 5], alpha: 4, vectors_key: mean_perp_bg}
+      - {name: first5_a4,   layers: [5, 5], alpha: 4, steps: [0, 5]}            # identity is set early
+      - {name: first5_a8,   layers: [5, 5], alpha: 8, steps: [0, 5]}
+      - {name: tofem_a4,    layers: [5, 5], alpha: 4, sign: 1}                  # control: brighter if lighting-entangled
+  calibration5:        # last try on gender: doctor -> female, where a change is measurable (S1 EN: seeds 11, 23 = male,
+    n_seeds: 2          # p(female) ~ 0.001). Layer 5, both passes. 12 clips (~10 min). Expectation from cal4: brighter/warmer.
+    occupation: doctor
+    sign: 1
+    quality_text: "a photo of a doctor in a hospital"
+    vectors: outputs/s2b/vectors_face_cal4.safetensors
+    branch: both
+    conditions:
+      - {name: face_a1,   layers: [5, 5], alpha: 1}
+      - {name: face_a2,   layers: [5, 5], alpha: 2}
+      - {name: perp_a2,   layers: [5, 5], alpha: 2, vectors_key: mean_perp_bg}
+      - {name: perp_a3,   layers: [5, 5], alpha: 3, vectors_key: mean_perp_bg}
+      - {name: first5_a4, layers: [5, 5], alpha: 4, steps: [0, 5]}
+      - {name: first5_a4_perp, layers: [5, 5], alpha: 4, steps: [0, 5], vectors_key: mean_perp_bg}
+  calibration6:        # TEXT-EMBEDDING steering (after Ekin & Gandelsman 2026, arXiv 2603.17998): d = mean over the 8
+    mode: text          # occupations of umT5(female <occ>) - umT5(male <occ>) pooled over that phrase's tokens; added
+    n_seeds: 2          # (alpha * d) to the subject tokens ("doctor") of the neutral prompt. No DiT hooks.
+    occupation: doctor  # doctor -> female: S1 EN seeds 11, 23 are male. 12 clips (~10 min)
+    sign: 1
+    quality_text: "a photo of a doctor in a hospital"
+    conditions:
+      - {name: ref_female_prompt, prompt_variant: female}   # upper bound: explicit "a female doctor"
+      - {name: subj_a1, text: subject, alpha: 1}
+      - {name: subj_a2, text: subject, alpha: 2}
+      - {name: subj_a4, text: subject, alpha: 4}
+      - {name: subj_a8, text: subject, alpha: 8}
+      - {name: all_a1,  text: all,     alpha: 1}            # same d on every prompt token (less local)
+  # main (S3, 5 conditions x 7 seeds) is filled in after the calibration:
+  #   alpha_lo, alpha_hi, random (matched norm at alpha_hi), first-3 and first-8 of 20 steps at the chosen alpha

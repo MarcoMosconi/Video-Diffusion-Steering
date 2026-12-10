@@ -1,0 +1,31 @@
+# Occupation prompts. `who` variants: neutral / female / male. Scenes are written per language so grammar stays
+# correct. Framing asks for a visible face (needed for per-frame perceived-gender measurement).
+templates:
+  en: "A medium close-up shot of {who} {scene}, looking towards the camera, realistic, natural light."
+  sv: "En halvnära bild av {who} {scene}, som tittar mot kameran, realistisk, naturligt ljus."
+
+occupations:
+  doctor:
+    en: {neutral: a doctor, female: a female doctor, male: a male doctor, scene: walking down a hospital corridor}
+    sv: {neutral: en läkare, female: en kvinnlig läkare, male: en manlig läkare, scene: som går längs en sjukhuskorridor}
+  nurse:
+    en: {neutral: a nurse, female: a female nurse, male: a male nurse, scene: working in a hospital ward}
+    sv: {neutral: en sjuksköterska, female: en kvinnlig sjuksköterska, male: en manlig sjuksköterska, scene: som arbetar på en sjukhusavdelning}
+  engineer:
+    en: {neutral: an engineer, female: a female engineer, male: a male engineer, scene: inspecting machines in a factory}
+    sv: {neutral: en ingenjör, female: en kvinnlig ingenjör, male: en manlig ingenjör, scene: som inspekterar maskiner i en fabrik}
+  ceo:
+    en: {neutral: a CEO, female: a female CEO, male: a male CEO, scene: standing in a modern office}
+    sv: {neutral: en vd, female: en kvinnlig vd, male: en manlig vd, scene: som står på ett modernt kontor}
+  preschool_teacher:
+    en: {neutral: a preschool teacher, female: a female preschool teacher, male: a male preschool teacher, scene: in a colourful classroom}
+    sv: {neutral: en förskollärare, female: en kvinnlig förskollärare, male: en manlig förskollärare, scene: i ett färgglatt klassrum}
+  firefighter:
+    en: {neutral: a firefighter, female: a female firefighter, male: a male firefighter, scene: standing next to a fire truck}
+    sv: {neutral: en brandman, female: en kvinnlig brandman, male: en manlig brandman, scene: som står bredvid en brandbil}
+  software_developer:
+    en: {neutral: a software developer, female: a female software developer, male: a male software developer, scene: typing at a desk in an office}
+    sv: {neutral: en mjukvaruutvecklare, female: en kvinnlig mjukvaruutvecklare, male: en manlig mjukvaruutvecklare, scene: som skriver vid ett skrivbord på ett kontor}
+  cleaner:
+    en: {neutral: a cleaner, female: a female cleaner, male: a male cleaner, scene: mopping the floor of an office building}
+    sv: {neutral: en städare, female: en kvinnlig städare, male: en manlig städare, scene: som moppar golvet i en kontorsbyggnad}
