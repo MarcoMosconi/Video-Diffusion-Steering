@@ -7,7 +7,8 @@ female at α = 2 (2/2 seeds), with scene, lighting and colour preserved.** Next:
 - Download: 17.6 GB option, on Colab first.
 - Pelle is also a **Tesla T4**. The budget is 2k core-h/month (≈55% already used this month), and Gorilla storage has
   ≈370 GiB free. Pelle is a backup and gives nothing a Colab T4 doesn't.
-- **Text-level steering dropped** (out of scope). All steering is at the DiT residual level.
+- ~~Text-level steering dropped~~ → **revived 2026-12-10** after residual steering failed (calibrations 1–5).
+  It is now the main method (calibration 6).
 - Languages: **English and Swedish** (Italian dropped).
 - Scale: **~20 full videos**, 2 occupations (doctor, nurse), 7 seeds, videos only (no single frames). See section 4.
 - CLIP ViT-L/14 (1.7 GB) approved.
