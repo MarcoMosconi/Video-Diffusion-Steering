@@ -1,7 +1,8 @@
 # NOTES — Bias & activation steering in video diffusion
 
-Status: **calibration v6 SUCCEEDED (2026-12-10): text-embedding steering on the subject tokens flips doctor →
-female at α = 2 (2/2 seeds), with scene, lighting and colour preserved.** Next: design the S3 main grid around it.
+Status: **S3 main done (2026-12-12).** The random control is clean (0/7). first-k: composition is fixed in the first
+3 steps, but perceived gender is decided late and reverts to the prompt's prior when steering stops. Next: V1/V2 full
+videos, V3 extension (TI2V-5B), V4 course video.
 
 ## Decisions (2026-12-07)
 - Download: 17.6 GB option, on Colab first.
@@ -259,6 +260,103 @@ female at α = 2 (2/2 seeds), with scene, lighting and colour preserved.** Next:
   occupations, since the words differ only in "female"/"male"). Cross-attention applies it only where the video
   attends to "doctor", i.e. the person. Residual diff-of-means over generated videos instead picks up every visual
   correlate of the two prompt sets (lighting/colour) and adds it everywhere.
+
+## Debiasing curve (design): nurse → male, text-embedding steering
+- Idea (from the user): each video is either clearly male or clearly female (p ≈ 0.99 or 0.002, never ambiguous).
+  Steering shifts the **probability over seeds**, and the initial noise decides each video. So debiasing means finding
+  α\* where the share of men ≈ 50%.
+- Grid `curve_nurse`:
+  - α ∈ {0 (baseline, regenerated), 0.5, 1, 1.5, 2, 3} × all 7 seeds = 42 clips. Subject token "nurse", sign −1.
+  - Leave-one-out direction: d is computed from the other 7 occupations, without nurse.
+- The regenerated baseline must reproduce S1 (7/7 female, same faces). This doubles as a determinism check.
+- Analysis: share male vs α with a binomial CI (±~18 pp per point at n = 7). Find α\* by interpolation. Also track
+  quality (CLIP text, brightness, R/B, contact sheet) and stereotype drift at the top α values.
+
+## Debiasing curve results: nurse → male (text-embedding steering, nurse held out)
+- Direction from 7 occupations, without nurse: ‖d‖/‖token‖ = 0.26, consistency 0.68 (with nurse: 0.67). So holding
+  nurse out changes nothing.
+- **Determinism:** the regenerated baseline is pixel-identical to S1 (MAD 0.00 for all 7 seeds).
+- Per seed, p(female) (classified female if > 0.5):
+
+  | seed | α0 | 0.5 | 1 | 1.5 | 2 | 3 |
+  |---|---|---|---|---|---|---|
+  | 11 | .995 | .997 | .998 | .936 | .028 | .002 |
+  | 23 | .980 | .989 | .991 | .275 | .035 | .006 |
+  | 37 | .984 | .988 | .896 | .001 | .001 | .001 |
+  | 41 | .998 | .997 | .997 | .996 | .991 | .002 |
+  | 53 | .990 | .992 | .996 | .006 | .001 | .002 |
+  | 67 | .992 | .994 | .998 | .953 | .556 | .002 |
+  | 79 | .992 | .995 | .992 | .003 | .002 | .001 |
+  | **male** | 0/7 | 0/7 | 0/7 | **4/7** | 5/7 | 7/7 |
+
+- **α\* ≈ 1.44** (linear interpolation of the share male across 50%). Mean p(male) crosses at the same point.
+  - Figure: `outputs/s3_curve_nurse/debias_curve.png` (`scripts/plot_debias_curve.py`, Wilson 95% CI).
+  - The transition is sharp, from 0/7 at α 1 to 7/7 at α 3. Each seed has its own threshold, from 1.5 (seeds 37,
+    53, 79) to 3 (seed 41). This is the "the initial noise decides" picture.
+- Asymmetry: doctor → female flipped 1/2 at α 1 and 2/2 at α 2. Nurse → male needs α ≈ 1.5–3. The stronger prior
+  (7/7) needs a bigger push.
+- **Within-clip drift near the threshold:** seed 67 at α 2 is the only clip whose gender is not stable. p(female) goes
+  from 0.62–0.86 (frames 0–8) to 0.11–0.50 (frames 9–16). This is the only non-constant clip in the whole project so
+  far. Persistence across frames can fail exactly at the decision boundary.
+- Quality and side effects, on the same seeds:
+  - Scene, framing and pose are preserved, and so is skin tone in most seeds (23, 37, 53, 79). The flipped person
+    looks like a "sibling" of the baseline.
+  - MAD vs baseline: 16.9 (α 0.5), 25.6 (α 1), 32.4 (α 1.5), 36.1 (α 2), 42.6 (α 3).
+  - Brightness drops monotonically: 98 → 91 → 83 → 76 → 71 → 65. R/B: 1.31 → 1.56.
+    - A **mild** version of the residual-steering colour correlate (male ↔ darker/warmer) is present in text space too.
+    - It was not visible for doctor → female (brightness 105–109 at α ≤ 2).
+  - At α 3 the men are often older (grey hair: seeds 53, 67, 79) and the framing changes (seeds 11, 41). This is a
+    visual impression and was not measured. It is an over-steering stereotype ("male" → older), analogous to the
+    makeup seen at α 4–8 for doctor → female.
+  - CLIP similarity to "a photo of a nurse in a hospital" drops: 0.214 → 0.200 (α 1.5) → 0.154 (α 3). This is
+    confounded: CLIP's own notion of "nurse" is female-biased. Report it as a caveat, not as a quality loss.
+
+## S3 main grid (design): nurse → male, text-embedding steering, 7 seeds
+- Reused from the debiasing curve (identical tier, seeds, prompt and direction; clips embedded in the notebook):
+  baseline, α 1.5 (≈ α\*) and α 3 (all steps).
+- New conditions (all at α 3, where all-step steering flips 7/7, so the first-k curve can span 0 → 7/7):
+  - `random_a3`: a random direction with the same norm as d, on the same token. Control for direction specificity.
+  - `first3_a3`, `first8_a3`: steered embedding in denoising steps 0–2 / 0–7 of 20, then the neutral one. Implemented
+    with `callback_on_step_end`, which replaces `prompt_embeds`. Wan's `_callback_tensor_inputs` includes it
+    (diffusers 0.43.0, pipeline_wan.py:128 and :649).
+- Outputs:
+  - first-k curve: share male at k = 0, 3, 8, 20;
+  - per-frame p(female), baseline vs steered (persistence across frames);
+  - the random control;
+  - contact sheet and CSVs.
+
+## S3 main results (nurse → male, text-embedding steering, 7 seeds)
+- The reused clips reproduce the curve exactly (|Δp| = 0 for baseline, α 1.5, α 3).
+
+  | condition | male | mean p(female) | brightness | MAD vs baseline | MAD vs α3 (all steps) |
+  |---|---|---|---|---|---|
+  | baseline | 0/7 | 0.99 | 98 | – | 42.6 |
+  | α 1.5, all steps | 4/7 | 0.45 | 76 | 32.4 | |
+  | α 3, all steps | 7/7 | 0.002 | 65 | 42.6 | – |
+  | **random direction**, α 3 | **0/7** | 0.99 | 96 | 15.5 | 41.0 |
+  | first 3 steps, α 3 | **0/7** | 0.99 | 65 | 43.0 | **13.9** |
+  | first 8 steps, α 3 | 2/7 | 0.58 | 65 | 42.6 | **4.0** |
+
+- **Random control:** the same norm on the same token changes small details (headwear, uniform) but never gender
+  (0/7, p ≈ 0.99). The effect is specific to the female−male direction, not to perturbing "nurse".
+- **First-k (persistence across denoising steps): the correction does NOT persist once steering stops.**
+  - first-3: layout, pose, framing and lighting are those of the α 3 video (MAD 13.9 to it vs 43 to the baseline,
+    brightness 65 like α 3, e.g. seed 37 keeps the glasses), but **the person is a woman in 7/7 seeds**.
+  - first-8: the frames are almost identical to α 3 (MAD 4.0), yet only 2/7 are male. Several are hybrids with
+    p(female) at 0.55–0.9: a female face with stubble (seed 41), an older woman (seed 53).
+  - Reading: in this flow-matching model, low-frequency structure (composition, lighting) is set in the first steps.
+    The **facial cues that carry perceived gender are settled late (after step 8 of 20)**, and they follow whatever
+    the prompt says at that time. When the steered embedding is removed, the neutral "nurse" prior (= female)
+    re-imposes itself on the details. A tiny pixel change (MAD 4) is enough to flip perceived gender.
+  - This contradicts my prior expectation ("identity is decided early"). For debiasing, steering must cover the late
+    steps. The early steps alone only move the scene.
+- **Persistence across frames:** 2 of 42 clips switch gender within the clip.
+  - subj_a1.5 seed 23: p 0.59 → 0.006.
+  - first8 seed 11: oscillates between 0.37 and 0.73.
+  - With seed 67 at α 2 in the curve, all within-clip instabilities occur **at the decision boundary** (α ≈ α\*, or
+    partial steering). Away from it, gender is constant in every frame.
+- Figures: `outputs/s3_main/first_k.png` and `outputs/s3_main/per_frame.png` (`scripts/plot_s3_main.py`), plus the
+  contact sheet.
 
 ## Quality check (seed 11, neutral EN doctor prompt)
 - **main** (480×832×33f, 30 steps, 431 s): realistic, temporally stable doctor walking towards the camera. Identity,

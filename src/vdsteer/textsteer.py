@@ -66,3 +66,20 @@ def steer_embedding(emb: torch.Tensor, d: torch.Tensor, alpha: float, span: tupl
     a, b = span if span is not None else (0, emb.shape[0])
     out[a:b] += alpha * d.to(out.dtype)
     return out
+
+
+def random_direction(d: torch.Tensor, seed: int = 0) -> torch.Tensor:
+    """Random direction with the same norm as d (control: is it the direction or just any change of the token?)."""
+    g = torch.Generator().manual_seed(int(seed))
+    r = torch.randn(d.shape, generator=g, dtype=torch.float32)
+    return r * (d.float().norm() / r.norm())
+
+
+def first_k_callback(k: int, neutral: torch.Tensor):
+    """callback_on_step_end that swaps the (steered) cond embedding back to the neutral one after step k-1, so the
+    steered prompt is used in denoising steps 0..k-1 only. Needs callback_tensor_inputs=["prompt_embeds"]."""
+    def cb(pipe, i, t, kwargs):
+        if i == k - 1:
+            kwargs["prompt_embeds"] = neutral
+        return kwargs
+    return cb

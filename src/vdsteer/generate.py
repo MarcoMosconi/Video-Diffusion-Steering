@@ -22,7 +22,8 @@ def init_latents(seed: int, tier: dict, z_dim: int = 16) -> torch.Tensor:
 
 @torch.no_grad()
 def generate(pipe, cond: torch.Tensor, uncond: torch.Tensor | None, seed: int, tier: dict,
-             hooks=None, output_type: str = "np", callback=None) -> tuple[np.ndarray | torch.Tensor, dict]:
+             hooks=None, output_type: str = "np", callback=None,
+             callback_tensor_inputs: list[str] | None = None) -> tuple[np.ndarray | torch.Tensor, dict]:
     """Run one video. `cond`/`uncond` must already be padded and in transformer dtype/device.
 
     Returns (frames (F, H, W, 3) float in [0,1] — or latents if output_type="latent", info dict).
@@ -47,6 +48,7 @@ def generate(pipe, cond: torch.Tensor, uncond: torch.Tensor | None, seed: int, t
         latents=latents,
         output_type=output_type,
         callback_on_step_end=callback,
+        callback_on_step_end_tensor_inputs=callback_tensor_inputs or ["latents"],
     ).frames
     if torch.cuda.is_available():
         torch.cuda.synchronize()

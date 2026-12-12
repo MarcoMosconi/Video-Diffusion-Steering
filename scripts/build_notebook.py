@@ -47,18 +47,30 @@ def _vectors_face_bytes() -> bytes:
     return save({"mean": face.contiguous(), "mean_perp_bg": perp.contiguous()})
 
 
+def _file(rel: str):
+    return lambda: (ROOT / rel).read_bytes()
+
+
+# clips the S3 main grid reuses from the debiasing curve (identical settings), ~1 MB
+_CURVE_REUSE = [(f"outputs/s3_curve_nurse/videos/{c}_s{s}.mp4",
+                 _file(f"outputs/s3_curve_nurse/videos/{c}_s{s}.mp4"))
+                for c in ("baseline", "subj_a1.5", "subj_a3") for s in (11, 23, 37, 41, 53, 67, 79)]
+
+# key -> (arcname, bytes factory) or a list of them
 EXTRA_DATA = {"vectors_mean": ("outputs/s2/vectors_mean.safetensors", _vectors_mean_bytes),
-              "vectors_face": ("outputs/s2b/vectors_face_cal4.safetensors", _vectors_face_bytes)}
+              "vectors_face": ("outputs/s2b/vectors_face_cal4.safetensors", _vectors_face_bytes),
+              "curve_nurse_clips": _CURVE_REUSE}
 
 
 def code_zip_b64(extra: list[str] = ()) -> tuple[str, str]:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for key in extra:
-            arcname, make = EXTRA_DATA[key]
-            info = zipfile.ZipInfo(arcname, date_time=(2020, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            z.writestr(info, make())
+            items = EXTRA_DATA[key]
+            for arcname, make in (items if isinstance(items, list) else [items]):
+                info = zipfile.ZipInfo(arcname, date_time=(2020, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, make())
         for item in INCLUDE:
             p = ROOT / item
             files = [p] if p.is_file() else sorted(f for f in p.rglob("*") if f.is_file())
@@ -175,6 +187,18 @@ TASKS = {
                "python scripts/s3_steer.py --grid calibration6 --allow-download",
                "outputs/s3_calibration6",
                ["outputs/s3_calibration6/videos/subj_a2_s11.mp4", "outputs/s3_calibration6/videos/subj_a4_s11.mp4"]),
+    "curve_nurse": ("Debiasing curve: text-embedding steering of 'nurse' towards male (direction from the other 7 "
+                    "occupations), alpha {0, 0.5, 1, 1.5, 2, 3} x 7 seeds = 42 short clips (~35 min, plus ~3 min umT5).",
+                    "python scripts/s3_steer.py --grid curve_nurse --allow-download",
+                    "outputs/s3_curve_nurse",
+                    ["outputs/s3_curve_nurse/videos/subj_a1_s11.mp4", "outputs/s3_curve_nurse/videos/subj_a2_s11.mp4"]),
+    "s3main": ("S3 main grid: text-embedding steering of 'nurse' towards male, 7 seeds. New: random direction (alpha 3), "
+               "steered prompt in the first 3 / first 8 of 20 steps only (alpha 3) = 21 short clips (~20 min). Baseline, "
+               "alpha 1.5 and alpha 3 are reused from the debiasing curve (clips embedded).",
+               "python scripts/s3_steer.py --grid main --allow-download",
+               "outputs/s3_main",
+               ["outputs/s3_main/videos/first3_a3_s11.mp4", "outputs/s3_main/videos/random_a3_s11.mp4"],
+               ["curve_nurse_clips"]),
 }
 
 

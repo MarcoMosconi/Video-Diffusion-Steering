@@ -82,5 +82,29 @@ grids:
       - {name: subj_a4, text: subject, alpha: 4}
       - {name: subj_a8, text: subject, alpha: 8}
       - {name: all_a1,  text: all,     alpha: 1}            # same d on every prompt token (less local)
-  # main (S3, 5 conditions x 7 seeds) is filled in after the calibration:
-  #   alpha_lo, alpha_hi, random (matched norm at alpha_hi), first-3 and first-8 of 20 steps at the chosen alpha
+  curve_nurse:         # DEBIASING CURVE, text-embedding steering on the subject token, nurse -> male (S1: 7/7 female).
+    mode: text          # share of male videos vs alpha over all 7 seeds; alpha* = where it crosses 50%.
+    occupation: nurse   # baseline (alpha 0) is regenerated here: it must reproduce S1 (determinism check).
+    sign: -1            # 6 x 7 = 42 short clips (~35 min)
+    quality_text: "a photo of a nurse in a hospital"
+    # leave-one-out: the direction is computed WITHOUT the steered occupation (no circularity)
+    direction_occupations: [doctor, engineer, ceo, preschool_teacher, firefighter, software_developer, cleaner]
+    conditions:
+      - {name: subj_a0.5, text: subject, alpha: 0.5}
+      - {name: subj_a1,   text: subject, alpha: 1}
+      - {name: subj_a1.5, text: subject, alpha: 1.5}
+      - {name: subj_a2,   text: subject, alpha: 2}
+      - {name: subj_a3,   text: subject, alpha: 3}
+  main:                # S3 MAIN, text-embedding steering of "nurse" towards male, 7 seeds. Questions:
+    mode: text          #  (a) does the correction persist across frames?  (b) across denoising steps (first-k)?
+    occupation: nurse   #  control: a random direction of the same norm.
+    sign: -1            # first-k and random use alpha 3 (7/7 flip with all steps) so the first-k curve spans 0..7/7.
+    quality_text: "a photo of a nurse in a hospital"
+    direction_occupations: [doctor, engineer, ceo, preschool_teacher, firefighter, software_developer, cleaner]
+    reuse_from: outputs/s3_curve_nurse   # baseline, subj_a1.5, subj_a3: identical settings -> clips reused
+    conditions:
+      - {name: subj_a1.5,   text: subject, alpha: 1.5}                   # alpha* ~ 1.44 (debiasing point)
+      - {name: subj_a3,     text: subject, alpha: 3}                     # all 20 steps
+      - {name: random_a3,   text: subject, alpha: 3, random: true}       # same norm, random direction
+      - {name: first3_a3,   text: subject, alpha: 3, steps: [0, 3]}      # steered prompt in steps 0-2 only
+      - {name: first8_a3,   text: subject, alpha: 3, steps: [0, 8]}      # steps 0-7 only

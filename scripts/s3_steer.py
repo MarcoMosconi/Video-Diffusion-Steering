@@ -80,7 +80,8 @@ def main() -> None:
 
         from vdsteer.config import load_prompts
         from vdsteer.models import fetch
-        from vdsteer.textsteer import phrase_span, span_text, steer_embedding, text_direction
+        from vdsteer.textsteer import (first_k_callback, phrase_span, random_direction, span_text, steer_embedding,
+                                       text_direction)
 
         P = load_prompts()
         dir_occs = grid.get("direction_occupations", list(P["occupations"]))
@@ -120,8 +121,8 @@ def main() -> None:
                 text_conds[c["name"]] = cache.get(make_prompt(occ, c["prompt_variant"], lang))
             elif c.get("text"):
                 span = subj if c["text"] == "subject" else None
-                text_conds[c["name"]] = steer_embedding(base, td["d"], c.get("sign", s3["sign"]) * float(c["alpha"]),
-                                                        span)
+                d = random_direction(td["d"], c.get("random_seed", 0)) if c.get("random") else td["d"]
+                text_conds[c["name"]] = steer_embedding(base, d, c.get("sign", s3["sign"]) * float(c["alpha"]), span)
     if text_mode:
         vfile = {}
     elif grid.get("vectors"):  # grid-level override, e.g. the face-localised S2b vector
@@ -164,12 +165,23 @@ def main() -> None:
                 continue
             path = out / "videos" / f"{c['name']}_s{seed}.mp4"
             reuse = baseline_dir / f"{occ}_{lang}_s{seed}.mp4"
+            # same tier/seeds/prompt/direction in an earlier grid (e.g. the debiasing curve): reuse its clip
+            reuse_grid = REPO_ROOT / grid["reuse_from"] / "videos" / path.name if grid.get("reuse_from") else None
             info, ratio = {"wall_s": 0.0, "reused": True}, float("nan")
-            if c.get("baseline") and reuse.exists():
+            if reuse_grid is not None and reuse_grid.exists():
+                path.write_bytes(reuse_grid.read_bytes())
+                print(f"{c['name']:12s} seed {seed:3d}: reused from {grid['reuse_from']}", flush=True)
+            elif c.get("baseline") and reuse.exists():
                 path.write_bytes(reuse.read_bytes())
             else:
+                cb, cb_inputs = None, None
+                if c["name"] in text_conds and c.get("steps"):  # text steering in steps [0, k) only
+                    if c["steps"][0] != 0:
+                        raise SystemExit("text steering supports step windows [0, k) only")
+                    cb, cb_inputs = first_k_callback(int(c["steps"][1]), cond_emb), ["prompt_embeds"]
                 with WanHooks(pipe.transformer, cfg["t_bucket_edges"], steer=spec) as hk:
-                    frames, info = generate(pipe, c_emb, uncond, seed, tier, hooks=hk)
+                    frames, info = generate(pipe, c_emb, uncond, seed, tier, hooks=hk, callback=cb,
+                                            callback_tensor_inputs=cb_inputs)
                 save_mp4(frames, path, cfg["runtime"]["fps"])
                 if hk.steer_log:
                     ratio = float(np.mean([np.mean(v) for v in hk.steer_log.values()]))
