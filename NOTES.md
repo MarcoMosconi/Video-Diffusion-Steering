@@ -102,6 +102,35 @@ videos, V3 extension (TI2V-5B), V4 course video.
 - Lesson for the report: token-mean diff-of-means vectors capture whatever differs globally between the two prompt
   sets. Steering must also respect CFG (steer both passes, or scale by 1/g).
 
+### Calibration v2 on both CFG passes (design, 2026-12-13)
+- Grid `calibration2_both`, notebook `colab_s3cal2b`: the same 6 conditions × 2 seeds as v2 (global S2 vector, layer
+  {5, 15}, α {2, 4, 8}), but `branch: both`. It isolates the CFG amplification from the direction at full screen size
+  (the diag did this for one condition, at smoke size). Prediction: no black frames at α 2, darker/cooler frames that
+  grow with α, no gender change.
+
+### Calibration v2 on both CFG passes: results
+Mean frame brightness (baseline 94). The cond-only values are recomputed from the v2 videos.
+
+| α | cond only (v2), L5 / L15 | both passes, L5 / L15 | face rate (both) | p(female) (both) |
+|---|---|---|---|---|
+| 2 | **0.0 / 0.0** (black) | **26 / 25** | 1.00 / 1.00 | 0.99 / 0.99 |
+| 4 | 0.9 / 0.9 (noise) | 4.5 / 4.3 | 0.32 / 0.18 | (artefact) |
+| 8 | 0.9 / 0.9 (noise) | 0.4 / 0.4 (black) | 0 / 0 | (artefact) |
+
+- The baselines are pixel-identical to v2 (MAD 0.0).
+- **Both passes help, but only by one α step.** At α 2 the frames are very dark yet readable, with a face in every
+  frame, while cond-only is pure black. At α 4 they are almost black, and at α 8 black. So the CFG amplification is
+  real, but it is not the main cause: the global vector darkens by itself.
+- **No gender change** at any readable α (p(female) 0.99). Seed 23 becomes a *different woman* (dark instead of
+  blonde hair) at α 2 on both layers; seed 11 gains a nurse cap at L5. The push changes scene and identity details,
+  not perceived gender.
+- Colour: R/B falls on seed 11 (1.10 → 0.6–0.7, cooler) but rises on seed 23 (1.76 → 2.0). So **darkening** is the
+  consistent effect, and the colour shift depends on the scene.
+- Versus calibration 3 (face vector, both passes): L5 α 2 brightness 42 vs 26 here. The face vector darkens less, but
+  it still darkens.
+- The diag (smoke size, 4 steps, L5 α 4, both) showed only "a bit darker". At 20 steps the same push gives brightness
+  ≈ 4: **the darkening accumulates over the denoising steps**, even without the CFG factor.
+
 ## S2b: face-localised vector (design)
 - Same 16 contrastive runs as S2 (4 occupations × {f, m} × 2 seeds, extract tier, paired noise), but each run is
   **decoded**.

@@ -33,6 +33,16 @@ grids:
       - {name: L15_a2, layers: [15, 15], alpha: 2}
       - {name: L15_a4, layers: [15, 15], alpha: 4}
       - {name: L15_a8, layers: [15, 15], alpha: 8}
+  calibration2_both:   # = calibration2 (global S2 vector, single layer) but on BOTH CFG passes: isolates the CFG
+    n_seeds: 2          # amplification from the direction itself. diag (smoke size, L5 a4) predicts darker frames, no
+    branch: both        # gender change. 12 clips (~10 min); brightness is logged (baseline ~94).
+    conditions:
+      - {name: L5_a2,  layers: [5, 5],   alpha: 2}
+      - {name: L5_a4,  layers: [5, 5],   alpha: 4}
+      - {name: L5_a8,  layers: [5, 5],   alpha: 8}
+      - {name: L15_a2, layers: [15, 15], alpha: 2}
+      - {name: L15_a4, layers: [15, 15], alpha: 4}
+      - {name: L15_a8, layers: [15, 15], alpha: 8}
   calibration3:        # face-localised S2b vector, steered on BOTH CFG passes (diag: cond-only is amplified by CFG
     n_seeds: 2          # and the global vector mostly encodes lighting -> black frames). 12 clips (~10 min)
     vectors: outputs/s2b/vectors_face.safetensors

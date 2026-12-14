@@ -159,6 +159,14 @@ TASKS = {
                "outputs/s3_calibration2",
                ["outputs/s3_calibration2/videos/L5_a4_s11.mp4", "outputs/s3_calibration2/videos/L15_a4_s11.mp4"],
                ["vectors_mean"]),
+    "s3cal2b": ("S3 calibration v2 on BOTH CFG passes: same as calibration 2 (global S2 vector, nurse -> male, 2 seeds x "
+                "layer {5, 15} x alpha {2, 4, 8} = 12 short clips, ~10 min), but the push is applied to the cond and the "
+                "uncond pass, so CFG does not amplify it. Steering vectors are embedded in this notebook.",
+                "python scripts/s3_steer.py --grid calibration2_both --allow-download",
+                "outputs/s3_calibration2_both",
+                ["outputs/s3_calibration2_both/videos/L5_a4_s11.mp4",
+                 "outputs/s3_calibration2_both/videos/L15_a4_s11.mp4"],
+                ["vectors_mean"]),
     "diag": ("Steering diagnostic: why steered clips come out black/noisy. 6 smoke-size runs (~3-4 min): baseline, "
              "L5 cond (as S3), L5 both branches, L5 random direction, and fp32 baseline / L5 cond. Vectors embedded.",
              "python scripts/diag_steer.py --allow-download",
